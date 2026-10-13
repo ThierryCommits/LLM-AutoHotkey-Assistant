@@ -28,6 +28,17 @@
 ; Global Variables
 global gIsDebugMode := false
 
+;
+; Placeholders for app launchers command line
+; Defined before config\Prompts.ahk include, which uses them at load time
+;
+
+; Placeholder replaced by the currently selected text in app launchers command line
+PLACEHOLDER_SELECTED_TEXT := "${selectedText}"
+
+; Placeholder name used as key in the extra vars map passed to ExpandEnvVars()
+PLACEHOLDER_SELECTED_TEXT_NAME := "selectedText"
+
 
 #Include lib\Shared\SharedRoot.ahk
 

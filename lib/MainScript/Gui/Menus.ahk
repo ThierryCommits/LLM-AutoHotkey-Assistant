@@ -757,12 +757,45 @@ launchApp(selectedPrompt) {
             ; NTD
         }
 
+        ; Check if the app target is an URL, which must not be separated from its params
+
+        isAppUrl := (RegexMatch(selectedPrompt.appFullPath, "i)^(https?://|www\.)") > 0)
+
+        ; Choose the separator between appFullPath and appParams
+
+        appParamsSeparator := isAppUrl ? "" : " "
+
+        ; Build the full command line before checking for placeholders
+
+        appCmdLine := selectedPrompt.appFullPath appParamsSeparator (selectedPrompt.HasProp("appParams") ? selectedPrompt.appParams : "")
+
+        ; Check if the command line contains the selected text placeholder
+
+        containsSelectedTextPlaceholder := InStr(appCmdLine, PLACEHOLDER_SELECTED_TEXT)
+
+        if (containsSelectedTextPlaceholder) {
+            ; The command line contains the selected text placeholder
+
+            ; Get the currently selected text to inject it in the command line
+
+            selectedText := getSelectedText()
+
+            ; Build the extra vars map with the selected text
+
+            extraVars := Map(PLACEHOLDER_SELECTED_TEXT_NAME, selectedText)
+
+        } else {
+            ; The command line does NOT contain the selected text placeholder
+
+            extraVars := unset
+        }
+
         try {
             ; OutputDebug("appWorkingDir => " appWorkingDir)
             ; OutputDebug("appFullPath => " selectedPrompt.appFullPath)
             ; OutputDebug("appParams => " selectedPrompt.appParams)
-            
-            appExpandedAppCmdLine := ExpandEnvVars(selectedPrompt.appFullPath " " selectedPrompt.appParams)
+
+            appExpandedAppCmdLine := containsSelectedTextPlaceholder ? ExpandEnvVars(appCmdLine, extraVars) : ExpandEnvVars(appCmdLine)
             appExpandedWorkingDir := ExpandEnvVars(appWorkingDir)
 
             Run(  appExpandedAppCmdLine
@@ -851,25 +884,45 @@ buildMenuItemLabel(promptName, uniqueID, userPrompt := "", isFavorite := false, 
 
 
 ;
-; Replaces Environment Variables in a string with their values
+; Replaces Environment Variables and placeholders in a string with their values
 ;
-; Ex. "C:\NoSave\%USERNAME%\toto" => "C:\NoSave\dupont\toto"
+; Environment variables : "C:\NoSave\%USERNAME%\toto" => "C:\NoSave\dupont\toto"
+; Placeholders          : ExpandEnvVars("x ${selectedText} y", Map("selectedText", "toto")) => "x toto y"
 ;
-ExpandEnvVars(Str)
+; The optional extraVars Map is searched first, then the environment variables
+;
+ExpandEnvVars(Str, extraVars := unset)
 {
     spo := 1
     out := ""
-    while (fpo:=RegexMatch(Str, "(%(.*?)%)|``(.)", &m, spo))
+    while (fpo:=RegexMatch(Str, "(%(.*?)%)|(\$\{(.*?)\})|``(.)", &m, spo))
     {
         out .= SubStr(Str, spo, fpo-spo)
         spo := fpo + StrLen(m[0])
         if (m[1]) {
 
             out .= EnvGet(m[2])
-            
+
+        } else if (m[3]) {
+
+            ; Get the placeholder value from extraVars if present, else from environment variables
+
+            placeholderName := m[4]
+
+            if (IsSet(extraVars) && extraVars.Has(placeholderName)) {
+                ; The placeholder is defined in extraVars
+
+                out .= extraVars[placeholderName]
+
+            } else {
+                ; The placeholder is NOT defined in extraVars
+
+                out .= EnvGet(placeholderName)
+            }
+
         } else {
 
-            out .= m[3]
+            out .= m[5]
         }
     }
     return out SubStr(Str, spo)
