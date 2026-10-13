@@ -166,6 +166,13 @@ prompts := [
     appFullPath: "https://www.google.com",
     appParams: ""
 }, {
+    promptName: "GoogleSearchSelected",
+    menuText: "&3 - Google search on selected text",
+    tags: ["&Applications"],
+    isApplicationLauncher: true,
+    appFullPath: "https://www.google.com/search",
+    appParams: "?q=" PLACEHOLDER_SELECTED_TEXT
+}, {
     promptName: "Multi-line prompt example",
     menuText: "Multi-line prompt example",
     systemPrompt: "
