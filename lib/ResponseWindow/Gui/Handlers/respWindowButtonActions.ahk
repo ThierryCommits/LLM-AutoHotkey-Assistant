@@ -16,17 +16,12 @@ buttonClickAction(action) {
             doWebCopy()
 
         case "pasteButton":
-            ; Perform a Copy Button Action
-            doWebCopy()
+            ; Perform a Copy Button Action, the web page will call back "pasteAfterCopy" once the clipboard is written
+            doWebCopy(true)
 
-            ; Activate the calling window
-            WinActivate("ahk_id " requestParams["callingWindowHwnd"])
-
-            ; Paste the Clipboard to the calling window
-            Send("^v")
-
-            ; Close and stop the Response Window
-            closeAndStop()
+        case "pasteAfterCopy":
+            ; Defer the paste so that the JavaScript call into AHK returns first
+            SetTimer(pasteToCallingWindowAndClose, -1)
 
         case "retryButton":
             manageState("model", "remove")
@@ -61,7 +56,11 @@ buttonClickAction(action) {
 
 ; Call JavaScript function in the web page to toggle copy button for few seconds
 ; and copy the response to the clipboard as HTML and Plain Text (if not copyAsMarkdown)
-doWebCopy() {
+;
+;   pasteAfterCopy : if true, the web page calls back the "pasteAfterCopy" action
+;                    once the clipboard has actually been written
+;
+doWebCopy(pasteAfterCopy := false) {
 
     global gIsChatHistoryDisplayed
 
@@ -86,7 +85,22 @@ doWebCopy() {
 
     ; Call JavaScript function in the web page to toggle button for few seconds
     ; and copy the response to the clipboard as HTML and Plain Text (if not copyAsMarkdown)
-    callWebJavaScriptFunction("responseWindowCopyButtonAction", requestParams["copyAsMarkdown"])
+    callWebJavaScriptFunction("responseWindowCopyButtonAction", [requestParams["copyAsMarkdown"], pasteAfterCopy])
+}
+
+; Paste the clipboard into the calling window, then close the response window
+pasteToCallingWindowAndClose() {
+
+    ; Activate the calling window and wait for it to be active
+
+    WinActivate("ahk_id " requestParams["callingWindowHwnd"])
+    WinWaitActive("ahk_id " requestParams["callingWindowHwnd"], , 1)
+
+    ; Paste the Clipboard to the calling window
+    Send("^v")
+
+    ; Close and stop the Response Window
+    closeAndStop()
 }
 
 ; Close and stop the response window
